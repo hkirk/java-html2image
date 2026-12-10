@@ -205,22 +205,32 @@ public class HtmlImageGenerator {
         return DEFAULT_SIZE;
     }
 
+    /**
+     * Renders the document, over the background color, into an ARGB image.
+     * <p>
+     * The editor pane paints itself straight into the image instead of going through a (hidden) JFrame:
+     * the frame's root/content panes paint the look-and-feel's opaque panel color, which makes a
+     * translucent or transparent background impossible. It also works without a display.
+     */
     public BufferedImage getBufferedImage() {
-        JFrame frame = new JFrame();
-        frame.getRootPane().setOpaque(false);
-        frame.setPreferredSize(editorPane.getPreferredSize());
-        frame.setUndecorated(true);
-        frame.add(editorPane);
-        frame.pack();
+        final Dimension size = editorPane.getPreferredSize();
+        editorPane.setSize(size);
 
-        Dimension prefSize = frame.getPreferredSize();
-        BufferedImage img = new BufferedImage(prefSize.width, prefSize.height, BufferedImage.TYPE_INT_ARGB);
-        Graphics graphics = img.getGraphics();
+        final BufferedImage img = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D graphics = img.createGraphics();
+        // The background is painted here, once, and the (otherwise opaque) pane is made non-opaque while it
+        // renders: how a look-and-feel paints an opaque text component with a translucent color differs.
+        final boolean wasOpaque = editorPane.isOpaque();
+        try {
+            graphics.setColor(backgroundColor);
+            graphics.fillRect(0, 0, size.width, size.height);
 
-        frame.setVisible(true);
-        frame.paint(graphics);
-        frame.setVisible(false);
-        frame.dispose();
+            editorPane.setOpaque(false);
+            editorPane.paint(graphics);
+        } finally {
+            editorPane.setOpaque(wasOpaque);
+            graphics.dispose();
+        }
 
         return img;
     }
