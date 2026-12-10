@@ -12,6 +12,7 @@ public class PdfRendererImplTest extends BaseTest {
 	@Test
 	public void testSaveToPDF() {
 		Html2Image.fromURL(getTest1Url()).getPdfRenderer().saveToPDF(getTestOutputFile("test.pdf"));
+		assertPdf(getTestOutputFile("test.pdf"));
 	}
 
 }

@@ -1,5 +1,6 @@
 package gui.ava.html;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -7,7 +8,16 @@ import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Iterator;
+import java.util.Locale;
+
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+
+import org.junit.jupiter.api.Assertions;
 
 /**
  * @author Yoav Aharoni
@@ -60,6 +70,66 @@ public class BaseTest {
 			throw new IllegalArgumentException(e);
 		}
 		throw new FileNotFoundException(filename);
+	}
+
+	/**
+	 * Asserts that the file is a decodable image in the expected format ("png", "jpeg", "gif", "bmp"),
+	 * so e.g. PNG data in a .jpg file is caught. Returns the decoded image.
+	 */
+	public static BufferedImage assertImage(File file, String expectedFormat) {
+		Assertions.assertTrue(file.isFile() && file.length() > 0, file + " was not written");
+		try (ImageInputStream in = ImageIO.createImageInputStream(file)) {
+			final Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+			Assertions.assertTrue(readers.hasNext(), file + " is not a known image format");
+			final ImageReader reader = readers.next();
+			try {
+				Assertions.assertEquals(expectedFormat, reader.getFormatName().toLowerCase(Locale.ROOT), "format of " + file);
+				reader.setInput(in);
+				final BufferedImage image = reader.read(0);
+				Assertions.assertTrue(image.getWidth() > 0 && image.getHeight() > 0, "empty image " + file);
+				return image;
+			} finally {
+				reader.dispose();
+			}
+		} catch (java.io.IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	/** True if some pixel is within {@code tolerance} (per channel) of the given color. */
+	public static boolean hasColor(BufferedImage image, int red, int green, int blue, int tolerance) {
+		for (int y = 0; y < image.getHeight(); y++) {
+			for (int x = 0; x < image.getWidth(); x++) {
+				final int rgb = image.getRGB(x, y);
+				if (Math.abs(((rgb >> 16) & 0xff) - red) <= tolerance
+						&& Math.abs(((rgb >> 8) & 0xff) - green) <= tolerance
+						&& Math.abs((rgb & 0xff) - blue) <= tolerance) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	public static void assertPdf(File file) {
+		Assertions.assertTrue(file.isFile() && file.length() > 0, file + " was not written");
+		Assertions.assertTrue(readString(file).startsWith("%PDF-"), file + " is not a PDF");
+	}
+
+	public static String readString(File file) {
+		try {
+			return Files.readString(file.toPath(), StandardCharsets.ISO_8859_1);
+		} catch (java.io.IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	public static int count(String text, String part) {
+		int count = 0;
+		for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + part.length())) {
+			count++;
+		}
+		return count;
 	}
 
 }

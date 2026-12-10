@@ -1,5 +1,6 @@
 package gui.ava.html.renderer;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 
@@ -26,7 +27,9 @@ public class ImageRendererImplTest extends BaseTest {
 	@Test
 	public void testSaveStream() throws Exception {
 		parser.load(getTest1Url());
-		renderer.saveImage(new FileOutputStream(getTestOutputFile("file1.png")), true);
+		final java.io.File file = getTestOutputFile("file1.png");
+		renderer.saveImage(new FileOutputStream(file), true);
+		assertImage(file, "png");
 	}
 
 	@Test
@@ -36,6 +39,11 @@ public class ImageRendererImplTest extends BaseTest {
 		renderer.saveImage(getTestOutputFile("test.png"));
 		renderer.saveImage(getTestOutputFile("test.jpg"));
 		renderer.saveImage(getTestOutputFile("test.bmp"));
+
+		assertImage(getTestOutputFile("test.gif"), "gif");
+		assertImage(getTestOutputFile("test.png"), "png");
+		assertImage(getTestOutputFile("test.jpg"), "jpeg");
+		assertImage(getTestOutputFile("test.bmp"), "bmp");
 	}
 
 	static final String html5 = """
@@ -59,6 +67,9 @@ public class ImageRendererImplTest extends BaseTest {
 		//parser.loadHtml(html5);
 		parser.load( getURL("html5.html") );
 		renderer.saveImage(getTestOutputFile("html5.jpg"));
+
+		final BufferedImage image = assertImage(getTestOutputFile("html5.jpg"), "jpeg");
+		Assertions.assertTrue(hasColor(image, 255, 0, 0, 60), "expected the red h1 from the stylesheet");
 	}
 
 
@@ -95,6 +106,10 @@ public class ImageRendererImplTest extends BaseTest {
 	public void testInlineBlock() throws Exception {
 		parser.loadHtml(html_inline_block);
 		renderer.saveImage(getTestOutputFile("inline.png"));
+
+		final BufferedImage image = assertImage(getTestOutputFile("inline.png"), "png");
+		Assertions.assertTrue(hasColor(image, 30, 144, 255, 2), "expected the DodgerBlue container");
+		Assertions.assertTrue(hasColor(image, 0xf1, 0xf1, 0xf1, 2), "expected the inline-block divs");
 	}
 
 	private byte[] saveToStream() {
