@@ -1,6 +1,5 @@
 package gui.ava.html.image;
 
-import gui.ava.html.Html2Image;
 import gui.ava.html.image.util.FormatNameUtil;
 import gui.ava.html.image.util.SynchronousHTMLEditorKit;
 import gui.ava.html.link.LinkInfo;
@@ -18,6 +17,7 @@ import java.net.URL;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @author Yoav Aharoni
@@ -31,8 +31,13 @@ public class HtmlImageGenerator {
         editorPane = createJEditorPane();
     }
 
+    /**
+     * @param backgroundColor background of the generated image. A translucent color
+     *                        (alpha &lt; 255) can only be saved to formats that support
+     *                        transparency (png); see {@link #saveAsImage(File)}.
+     */
     public HtmlImageGenerator(Color backgroundColor) {
-        this.backgroundColor = backgroundColor;
+        this.backgroundColor = Objects.requireNonNull(backgroundColor, "backgroundColor");
         editorPane = createJEditorPane();
     }
 
@@ -137,13 +142,17 @@ public class HtmlImageGenerator {
         saveAsImage(new File(file));
     }
 
+    /**
+     * Renders the document and saves it to the given file; the format is chosen from the file extension.
+     *
+     * @throws IllegalArgumentException if the background color is translucent and the format
+     *                                  (e.g. jpg, gif) does not support transparency
+     */
     public void saveAsImage(File file) {
-        BufferedImage image = getBufferedImage();
-
-        BufferedImage bufferedImageToWrite = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        bufferedImageToWrite.createGraphics().drawImage(image, 0, 0, this.backgroundColor, null);
-
         final String formatName = FormatNameUtil.formatForFilename(file.getName());
+        checkBackgroundSupported(backgroundColor, formatName);
+
+        BufferedImage bufferedImageToWrite = composeForFormat(getBufferedImage(), backgroundColor, formatName);
 
         try {
             if (!ImageIO.write(bufferedImageToWrite, formatName, file)) {
@@ -152,6 +161,36 @@ public class HtmlImageGenerator {
         } catch (IOException e) {
             throw new RuntimeException(String.format("Exception while saving '%s' image", file), e);
         }
+    }
+
+    static boolean supportsTransparency(String formatName) {
+        return "png".equals(formatName);
+    }
+
+    static void checkBackgroundSupported(Color backgroundColor, String formatName) {
+        if (backgroundColor.getAlpha() < 255 && !supportsTransparency(formatName)) {
+            throw new IllegalArgumentException(String.format(
+                    "Format '%s' does not support transparency but the background color is translucent (alpha=%d); "
+                            + "use an opaque background color or save as png",
+                    formatName, backgroundColor.getAlpha()));
+        }
+    }
+
+    /**
+     * Draws the image over the background color into an image type the format can encode:
+     * ARGB for formats with transparency, RGB otherwise (jpeg cannot write an alpha channel).
+     */
+    static BufferedImage composeForFormat(BufferedImage image, Color backgroundColor, String formatName) {
+        checkBackgroundSupported(backgroundColor, formatName);
+        final int type = supportsTransparency(formatName) ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
+        final BufferedImage result = new BufferedImage(image.getWidth(), image.getHeight(), type);
+        final Graphics2D graphics = result.createGraphics();
+        try {
+            graphics.drawImage(image, 0, 0, backgroundColor, null);
+        } finally {
+            graphics.dispose();
+        }
+        return result;
     }
 
     protected void onDocumentLoad() {

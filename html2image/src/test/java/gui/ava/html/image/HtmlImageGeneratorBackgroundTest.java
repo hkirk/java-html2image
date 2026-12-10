@@ -1,0 +1,72 @@
+package gui.ava.html.image;
+
+import org.junit.Assert;
+import org.junit.Test;
+
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+
+public class HtmlImageGeneratorBackgroundTest {
+    private static final Color TRANSLUCENT = new Color(255, 0, 0, 128);
+
+    private static BufferedImage blank() {
+        return new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void nullBackgroundIsRejected() {
+        new HtmlImageGenerator(null);
+    }
+
+    @Test
+    public void opaqueBackgroundOnJpegUsesRgbAndCanBeEncoded() throws Exception {
+        BufferedImage result = HtmlImageGenerator.composeForFormat(blank(), Color.BLUE, "jpg");
+        Assert.assertEquals(BufferedImage.TYPE_INT_RGB, result.getType());
+        Assert.assertEquals(Color.BLUE.getRGB(), result.getRGB(1, 1));
+
+        File file = File.createTempFile("bg-test", ".jpg");
+        try {
+            Assert.assertTrue(ImageIO.write(result, "jpg", file));
+            Assert.assertTrue(file.length() > 0);
+        } finally {
+            file.delete();
+        }
+    }
+
+    @Test
+    public void translucentBackgroundOnPngKeepsAlpha() {
+        BufferedImage result = HtmlImageGenerator.composeForFormat(blank(), TRANSLUCENT, "png");
+        Assert.assertEquals(BufferedImage.TYPE_INT_ARGB, result.getType());
+        Assert.assertEquals(128, result.getRGB(1, 1) >>> 24);
+    }
+
+    @Test
+    public void opaqueBackgroundOnPngIsFullyOpaque() {
+        BufferedImage result = HtmlImageGenerator.composeForFormat(blank(), Color.WHITE, "png");
+        Assert.assertEquals(255, result.getRGB(1, 1) >>> 24);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void translucentBackgroundOnJpegIsRejected() {
+        HtmlImageGenerator.composeForFormat(blank(), TRANSLUCENT, "jpg");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void translucentBackgroundOnGifIsRejected() {
+        HtmlImageGenerator.checkBackgroundSupported(TRANSLUCENT, "gif");
+    }
+
+    @Test
+    public void saveAsImageFailsFastForTranslucentJpeg() throws Exception {
+        File file = new File(System.getProperty("java.io.tmpdir"), "bg-test-never-written.jpeg");
+        try {
+            new HtmlImageGenerator(TRANSLUCENT).saveAsImage(file);
+            Assert.fail("expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            Assert.assertTrue(expected.getMessage().contains("jpg"));
+            Assert.assertFalse(file.exists());
+        }
+    }
+}
