@@ -62,18 +62,24 @@ public class LinkHarvester {
             final int startOffset = element.getStartOffset();
             final int endOffset = element.getEndOffset();
             Rectangle2D rectangle = textComponent.modelToView2D(startOffset);
+            if (rectangle == null) {   // not laid out
+                return bounds;
+            }
             for (int i = startOffset + 1; i <= endOffset; i++) {
                 final Rectangle2D temp = textComponent.modelToView2D(i);
+                if (temp == null) {
+                    continue;
+                }
                 if (temp.getY() == rectangle.getY()) {
                     Rectangle2D.union(rectangle, temp, rectangle);
                 } else {
+                    // new line: close the current rectangle and start the next one here
+                    // (it used to be set to null, which failed with an NPE on the next iteration)
                     bounds.add(rectangle);
-                    rectangle = null;
+                    rectangle = temp;
                 }
             }
-            if (rectangle != null) {
-                bounds.add(rectangle);
-            }
+            bounds.add(rectangle);
             return bounds;
         } catch (BadLocationException e) {
             throw new RuntimeException("Got BadLocationException", e);
