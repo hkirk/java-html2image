@@ -1,7 +1,7 @@
 package gui.ava.html.image;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
 import java.awt.*;
@@ -25,21 +25,21 @@ public class HtmlImageGeneratorBackgroundTest {
         return image;
     }
 
-    @Test(expected = NullPointerException.class)
+    @Test
     public void nullBackgroundIsRejected() {
-        new HtmlImageGenerator(null);
+        Assertions.assertThrows(NullPointerException.class, () -> new HtmlImageGenerator(null));
     }
 
     @Test
     public void opaqueBackgroundOnJpegUsesRgbAndCanBeEncoded() throws Exception {
         BufferedImage result = HtmlImageGenerator.composeForFormat(blank(), Color.BLUE, "jpg");
-        Assert.assertEquals(BufferedImage.TYPE_INT_RGB, result.getType());
-        Assert.assertEquals(Color.BLUE.getRGB(), result.getRGB(1, 1));
+        Assertions.assertEquals(BufferedImage.TYPE_INT_RGB, result.getType());
+        Assertions.assertEquals(Color.BLUE.getRGB(), result.getRGB(1, 1));
 
         File file = File.createTempFile("bg-test", ".jpg");
         try {
-            Assert.assertTrue(ImageIO.write(result, "jpg", file));
-            Assert.assertTrue(file.length() > 0);
+            Assertions.assertTrue(ImageIO.write(result, "jpg", file));
+            Assertions.assertTrue(file.length() > 0);
         } finally {
             file.delete();
         }
@@ -48,25 +48,25 @@ public class HtmlImageGeneratorBackgroundTest {
     @Test
     public void translucentBackgroundOnPngKeepsAlpha() {
         BufferedImage result = HtmlImageGenerator.composeForFormat(rendered(TRANSLUCENT), TRANSLUCENT, "png");
-        Assert.assertEquals(BufferedImage.TYPE_INT_ARGB, result.getType());
+        Assertions.assertEquals(BufferedImage.TYPE_INT_ARGB, result.getType());
         // background must not be applied a second time (that would give alpha 192)
-        Assert.assertEquals(TRANSLUCENT.getRGB(), result.getRGB(1, 1));
+        Assertions.assertEquals(TRANSLUCENT.getRGB(), result.getRGB(1, 1));
     }
 
     @Test
     public void opaqueBackgroundOnPngIsFullyOpaque() {
         BufferedImage result = HtmlImageGenerator.composeForFormat(rendered(Color.WHITE), Color.WHITE, "png");
-        Assert.assertEquals(255, result.getRGB(1, 1) >>> 24);
+        Assertions.assertEquals(255, result.getRGB(1, 1) >>> 24);
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test
     public void translucentBackgroundOnJpegIsRejected() {
-        HtmlImageGenerator.composeForFormat(blank(), TRANSLUCENT, "jpg");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HtmlImageGenerator.composeForFormat(blank(), TRANSLUCENT, "jpg"));
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test
     public void translucentBackgroundOnGifIsRejected() {
-        HtmlImageGenerator.checkBackgroundSupported(TRANSLUCENT, "gif");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HtmlImageGenerator.checkBackgroundSupported(TRANSLUCENT, "gif"));
     }
 
     @Test
@@ -74,10 +74,10 @@ public class HtmlImageGeneratorBackgroundTest {
         File file = new File(System.getProperty("java.io.tmpdir"), "bg-test-never-written.jpeg");
         try {
             new HtmlImageGenerator(TRANSLUCENT).saveAsImage(file);
-            Assert.fail("expected IllegalArgumentException");
+            Assertions.fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
-            Assert.assertTrue(expected.getMessage().contains("jpg"));
-            Assert.assertFalse(file.exists());
+            Assertions.assertTrue(expected.getMessage().contains("jpg"));
+            Assertions.assertFalse(file.exists());
         }
     }
 }

@@ -1,25 +1,36 @@
 package gui.ava.html.renderer;
 
-import gui.ava.html.exception.RenderException;
-import gui.ava.html.parser.DocumentHolder;
-import org.w3c.dom.Document;
-import org.xhtmlrenderer.render.Box;
-import org.xhtmlrenderer.simple.Graphics2DRenderer;
-import org.xhtmlrenderer.util.FSImageWriter;
-
-import javax.imageio.ImageWriteParam;
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.io.*;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.Locale;
+import java.util.Set;
+
+import javax.imageio.ImageWriteParam;
+
+import org.w3c.dom.Document;
+
+import gui.ava.html.exception.RenderException;
+import gui.ava.html.parser.DocumentHolder;
+import gui.ava.html.util.FormatNameUtil;
+import org.xhtmlrenderer.render.Box;
+import org.xhtmlrenderer.simple.Graphics2DRenderer;
 
 /**
  * @author Yoav Aharoni
  */
 public class ImageRendererImpl implements ImageRenderer {
+
+	private static final Set<String> IMAGE_FORMAT_WITH_ALPHA = Set.of("gif","png");
+
 	public static final int DEFAULT_WIDTH = 1024;
 	public static final int DEFAULT_HEIGHT = 768;
 
-	private DocumentHolder documentHolder;
+	private final DocumentHolder documentHolder;
 
 	private int width = DEFAULT_WIDTH;
 	private int height = DEFAULT_HEIGHT;
@@ -191,37 +202,37 @@ public class ImageRendererImpl implements ImageRenderer {
 	private void save(OutputStream outputStream, String filename, boolean closeStream) {
 		try {
 			final String imageFormat = getImageFormat(filename);
-			final FSImageWriter imageWriter = getImageWriter(imageFormat);
-			final boolean isBMP = "bmp".equalsIgnoreCase(imageFormat);
-			final BufferedImage bufferedImage = getBufferedImage(isBMP ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
-			imageWriter.write(bufferedImage, outputStream);
-		} catch (IOException e) {
+			final boolean hasAlpha = IMAGE_FORMAT_WITH_ALPHA.contains(imageFormat);
+			final BufferedImage bufferedImage = getBufferedImage(hasAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+			final CustomizableFSImageWriter imageWriter = getImageWriter(imageFormat);
+			imageWriter.write(bufferedImage, outputStream, closeStream);
+		}
+		catch (IOException e) {
 			throw new RenderException("IOException while rendering image", e);
-		} finally {
+		}
+		finally {
 			if (closeStream) {
 				try {
 					outputStream.close();
-				} catch (IOException ignore) {
 				}
+				catch (IOException ignore) {}
 			}
 		}
 	}
 
-	private FSImageWriter getImageWriter(String imageFormat) {
-		FSImageWriter imageWriter = new FSImageWriter(imageFormat);
-		imageWriter.setWriteCompressionMode(writeCompressionMode);
-		imageWriter.setWriteCompressionQuality(writeCompressionQuality);
-		imageWriter.setWriteCompressionType(writeCompressionType);
-		return imageWriter;
-	}
-
+	/**
+	 * The format to write: the one set with {@link #setImageType(String)} if any, otherwise the one
+	 * implied by the file name, otherwise the default. Not cached, so each save can pick its own format.
+	 */
 	private String getImageFormat(String filename) {
 		if (this.imageFormat != null) {
-			return imageFormat;
+			return this.imageFormat.toLowerCase(Locale.ROOT);
 		}
-		if (filename != null) {
-			return FormatNameUtil.formatForFilename(filename);
-		}
-		return FormatNameUtil.getDefaultFormat();
+		return FormatNameUtil.formatForFilename(filename);
 	}
+
+	private CustomizableFSImageWriter getImageWriter(String imageFormat) {
+        return new CustomizableFSImageWriter(imageFormat, writeCompressionMode, writeCompressionQuality, writeCompressionType);
+	}
+
 }

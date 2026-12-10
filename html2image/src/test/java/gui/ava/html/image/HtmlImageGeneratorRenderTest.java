@@ -1,7 +1,7 @@
 package gui.ava.html.image;
 
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -24,23 +24,23 @@ public class HtmlImageGeneratorRenderTest {
     @Test
     public void imageHasRequestedSize() {
         BufferedImage image = render(Color.WHITE);
-        Assert.assertEquals(300, image.getWidth());
-        Assert.assertEquals(120, image.getHeight());
+        Assertions.assertEquals(300, image.getWidth());
+        Assertions.assertEquals(120, image.getHeight());
     }
 
     @Test
     public void opaqueBackgroundIsUsed() {
-        Assert.assertEquals(0xff78aaff, cornerPixel(render(new Color(0x78, 0xaa, 0xff))));
+        Assertions.assertEquals(0xff78aaff, cornerPixel(render(new Color(0x78, 0xaa, 0xff))));
     }
 
     @Test
     public void translucentBackgroundKeepsItsAlphaExactly() {
-        Assert.assertEquals(0x80ff0000, cornerPixel(render(new Color(255, 0, 0, 128))));
+        Assertions.assertEquals(0x80ff0000, cornerPixel(render(new Color(255, 0, 0, 128))));
     }
 
     @Test
     public void transparentBackgroundIsFullyTransparent() {
-        Assert.assertEquals(0, cornerPixel(render(new Color(255, 255, 255, 0))) >>> 24);
+        Assertions.assertEquals(0, cornerPixel(render(new Color(255, 255, 255, 0))) >>> 24);
     }
 
     @Test
@@ -55,6 +55,6 @@ public class HtmlImageGeneratorRenderTest {
                 }
             }
         }
-        Assert.assertTrue("expected opaque text pixels", foundInk);
+        Assertions.assertTrue(foundInk, "expected opaque text pixels");
     }
 }
