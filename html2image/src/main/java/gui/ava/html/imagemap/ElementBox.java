@@ -69,7 +69,7 @@ public class ElementBox {
 	 * @return true if box is contained inside the other {@link ElementBox}
 	 */
 	public static boolean containedIn(ElementBox box, ElementBox other) {
-		return box.getTop() >= other.getTop() && box.getLeft() >= other.getTop()
+		return box.getTop() >= other.getTop() && box.getLeft() >= other.getLeft()
 				&& box.getBottom() <= other.getBottom() && box.getRight() <= other.getRight();
 	}
 
