@@ -89,6 +89,23 @@ use an opaque color for those formats.
 * get/setOrientation(orientation) - Get/Set document orientation (left-to-right or right-to-left).
 * get/setSize(dimension) - Get/Set size of the generated image.
 
+#### Requirements and upgrading to 3.0
+
+Version 3.0 requires **Java 17 or newer** (earlier versions ran on Java 8).
+
+Dependencies changed: Flying Saucer is now 9.x (`org.xhtmlrenderer:flying-saucer-core` and `flying-saucer-pdf`),
+Apache Commons Lang is now `commons-lang3`, NekoHTML is 1.9.22, and the Spring dependency was removed.
+If your project excludes or overrides any of these, adjust it accordingly.
+
+Source-incompatible changes when upgrading from 2.x:
+
+* `FormatNameUtil` moved to `gui.ava.html.util.FormatNameUtil` (it existed in `gui.ava.html.image.util` and
+  `gui.ava.html.renderer`). It is now an enum-style utility: use the `DEFAULT_FORMAT` constant instead of
+  `getDefaultFormat()`, and `types` is an immutable map.
+* `SynchronousHTMLEditorKit` moved from `gui.ava.html.image.util` to `gui.ava.html.image`.
+* `LinkInfo` now uses `java.awt.geom.Rectangle2D`: `getBounds()` returns `List<Rectangle2D>` and the constructor takes one.
+* `ImageRenderer` writes formats without an alpha channel (JPEG, BMP) from an RGB image; GIF and PNG keep ARGB.
+
 #### Download
 You can download Html2Image from the download page or use it as Maven dependency:
 
