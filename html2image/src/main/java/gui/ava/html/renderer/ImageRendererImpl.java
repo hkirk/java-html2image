@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Locale;
 import java.util.Set;
 
 import javax.imageio.ImageWriteParam;
@@ -200,7 +201,7 @@ public class ImageRendererImpl implements ImageRenderer {
 
 	private void save(OutputStream outputStream, String filename, boolean closeStream) {
 		try {
-			final String imageFormat = FormatNameUtil.formatForFilename(filename);
+			final String imageFormat = getImageFormat(filename);
 			final boolean hasAlpha = IMAGE_FORMAT_WITH_ALPHA.contains(imageFormat);
 			final BufferedImage bufferedImage = getBufferedImage(hasAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
 			final CustomizableFSImageWriter imageWriter = getImageWriter(imageFormat);
@@ -220,18 +221,14 @@ public class ImageRendererImpl implements ImageRenderer {
 	}
 
 	/**
-	 * note: do not cache the format, otherwise multiple calls will return the same value! :)
-	 * @deprecated use {@link FormatNameUtil#formatForFilename(String)}
+	 * The format to write: the one set with {@link #setImageType(String)} if any, otherwise the one
+	 * implied by the file name, otherwise the default. Not cached, so each save can pick its own format.
 	 */
-	@Deprecated
 	private String getImageFormat(String filename) {
 		if (this.imageFormat != null) {
-			return imageFormat;
+			return this.imageFormat.toLowerCase(Locale.ROOT);
 		}
-		if (filename != null) {
-			return FormatNameUtil.formatForFilename(filename);
-		}
-		return FormatNameUtil.DEFAULT_FORMAT;
+		return FormatNameUtil.formatForFilename(filename);
 	}
 
 	private CustomizableFSImageWriter getImageWriter(String imageFormat) {

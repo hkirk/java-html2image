@@ -1,9 +1,11 @@
 package gui.ava.html.renderer;
 
+import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 
 import gui.ava.html.BaseTest;
 import gui.ava.html.parser.HtmlParserImpl;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -93,6 +95,48 @@ public class ImageRendererImplTest extends BaseTest {
 	public void testInlineBlock() throws Exception {
 		parser.loadHtml(html_inline_block);
 		renderer.saveImage(getTestOutputFile("inline.png"));
+	}
+
+	private byte[] saveToStream() {
+		parser.loadHtml("<html><body><b>hi</b></body></html>");
+		final ByteArrayOutputStream out = new ByteArrayOutputStream();
+		renderer.saveImage(out, true);
+		return out.toByteArray();
+	}
+
+	private static void assertPng(byte[] bytes) {
+		Assertions.assertTrue(bytes.length > 4 && (bytes[0] & 0xff) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G',
+				"expected PNG data");
+	}
+
+	private static void assertJpeg(byte[] bytes) {
+		Assertions.assertTrue(bytes.length > 2 && (bytes[0] & 0xff) == 0xFF && (bytes[1] & 0xff) == 0xD8,
+				"expected JPEG data");
+	}
+
+	@Test
+	public void streamIsPngByDefault() {
+		assertPng(saveToStream());
+	}
+
+	@Test
+	public void setImageTypeIsUsedWhenSavingToStream() {
+		renderer.setImageType("jpg");
+		assertJpeg(saveToStream());
+	}
+
+	@Test
+	public void setImageTypeIsCaseInsensitive() {
+		renderer.setImageType("PNG");
+		assertPng(saveToStream());
+	}
+
+	@Test
+	public void formatFollowsFileNameWhenNoImageTypeIsSet() throws Exception {
+		parser.loadHtml("<html><body><b>hi</b></body></html>");
+		final java.io.File jpg = getTestOutputFile("format-by-name.jpg");
+		renderer.saveImage(jpg);
+		assertJpeg(java.nio.file.Files.readAllBytes(jpg.toPath()));
 	}
 
 }
