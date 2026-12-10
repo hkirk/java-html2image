@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -24,8 +25,19 @@ public class HtmlImageGenerator {
     private static final Dimension DEFAULT_SIZE = new Dimension(800, 800);
 
     private final JEditorPane editorPane;
+    private Color backgroundColor = Color.WHITE;
 
     public HtmlImageGenerator() {
+        editorPane = createJEditorPane();
+    }
+
+    /**
+     * @param backgroundColor background of the generated image. A translucent color
+     *                        (alpha &lt; 255) can only be saved to formats that support
+     *                        transparency (png); see {@link #saveAsImage(File)}.
+     */
+    public HtmlImageGenerator(Color backgroundColor) {
+        this.backgroundColor = Objects.requireNonNull(backgroundColor, "backgroundColor");
         editorPane = createJEditorPane();
     }
 
@@ -120,20 +132,60 @@ public class HtmlImageGenerator {
         saveAsImage(new File(file));
     }
 
+    /**
+     * Renders the document and saves it to the given file; the format is chosen from the file extension.
+     *
+     * @throws IllegalArgumentException if the background color is translucent and the format
+     *                                  (e.g. jpg, gif) does not support transparency
+     */
     public void saveAsImage(File file) {
-        BufferedImage image = getBufferedImage();
-
-        BufferedImage bufferedImageToWrite = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
-        bufferedImageToWrite.createGraphics().drawImage(image, 0, 0, Color.WHITE, null);
-
         final String formatName = FormatNameUtil.formatForFilename(file.getName());
+        checkBackgroundSupported(backgroundColor, formatName);
+
+        BufferedImage bufferedImageToWrite = composeForFormat(getBufferedImage(), backgroundColor, formatName);
 
         try {
-            if (!ImageIO.write(bufferedImageToWrite, formatName, file))
+            if (!ImageIO.write(bufferedImageToWrite, formatName, file)) {
                 throw new IOException("No formatter for specified file type [" + formatName + "] available");
+            }
         } catch (IOException e) {
             throw new RuntimeException(String.format("Exception while saving '%s' image", file), e);
         }
+    }
+
+    static boolean supportsTransparency(String formatName) {
+        return "png".equals(formatName);
+    }
+
+    static void checkBackgroundSupported(Color backgroundColor, String formatName) {
+        if (backgroundColor.getAlpha() < 255 && !supportsTransparency(formatName)) {
+            throw new IllegalArgumentException(String.format(
+                    "Format '%s' does not support transparency but the background color is translucent (alpha=%d); "
+                            + "use an opaque background color or save as png",
+                    formatName, backgroundColor.getAlpha()));
+        }
+    }
+
+    /**
+     * Converts the rendered image into an image type the format can encode: ARGB for formats with
+     * transparency, RGB otherwise (jpeg cannot write an alpha channel).
+     * <p>
+     * The rendered image already contains the background color (painted by the editor pane), so it is
+     * not drawn again for ARGB output: that would composite a translucent color twice and raise its alpha.
+     * For RGB output the (opaque) color is drawn underneath so no transparent pixel can turn black.
+     */
+    static BufferedImage composeForFormat(BufferedImage image, Color backgroundColor, String formatName) {
+        checkBackgroundSupported(backgroundColor, formatName);
+        final boolean alpha = supportsTransparency(formatName);
+        final int type = alpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
+        final BufferedImage result = new BufferedImage(image.getWidth(), image.getHeight(), type);
+        final Graphics2D graphics = result.createGraphics();
+        try {
+            graphics.drawImage(image, 0, 0, alpha ? null : backgroundColor, null);
+        } finally {
+            graphics.dispose();
+        }
+        return result;
     }
 
     protected void onDocumentLoad() {}
@@ -142,21 +194,32 @@ public class HtmlImageGenerator {
         return DEFAULT_SIZE;
     }
 
+    /**
+     * Renders the document, over the background color, into an ARGB image.
+     * <p>
+     * The editor pane paints itself straight into the image instead of going through a (hidden) JFrame:
+     * the frame's root/content panes paint the look-and-feel's opaque panel color, which makes a
+     * translucent or transparent background impossible. It also works without a display.
+     */
     public BufferedImage getBufferedImage() {
-        JFrame frame = new JFrame();
-        frame.setPreferredSize(editorPane.getPreferredSize());
-        frame.setUndecorated(true);
-        frame.add(editorPane);
-        frame.pack();
+        final Dimension size = editorPane.getPreferredSize();
+        editorPane.setSize(size);
 
-        Dimension prefSize = frame.getPreferredSize();
-        BufferedImage img = new BufferedImage(prefSize.width, prefSize.height, BufferedImage.TYPE_INT_ARGB);
-        Graphics graphics = img.getGraphics();
+        final BufferedImage img = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D graphics = img.createGraphics();
+        // The background is painted here, once, and the (otherwise opaque) pane is made non-opaque while it
+        // renders: how a look-and-feel paints an opaque text component with a translucent color differs.
+        final boolean wasOpaque = editorPane.isOpaque();
+        try {
+            graphics.setColor(backgroundColor);
+            graphics.fillRect(0, 0, size.width, size.height);
 
-        frame.setVisible(true);
-        frame.paint(graphics);
-        frame.setVisible(false);
-        frame.dispose();
+            editorPane.setOpaque(false);
+            editorPane.paint(graphics);
+        } finally {
+            editorPane.setOpaque(wasOpaque);
+            graphics.dispose();
+        }
 
         return img;
     }
@@ -165,6 +228,7 @@ public class HtmlImageGenerator {
         final JEditorPane editorPane = new JEditorPane();
         editorPane.setSize(getDefaultSize());
         editorPane.setEditable(false);
+        editorPane.setBackground(this.backgroundColor);
         final SynchronousHTMLEditorKit kit = new SynchronousHTMLEditorKit();
         editorPane.setEditorKitForContentType("text/html", kit);
         editorPane.setContentType("text/html");

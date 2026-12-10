@@ -59,14 +59,32 @@ imageGenerator.saveAsImage("hello-world.png");
 imageGenerator.saveAsHtmlWithMap("hello-world.html", "hello-world.png");
 Which will generate hello-world.png image of the HTML and hello-world.html file containing client-side image-map <map> (as in the example above).
 
+#### Background color and transparency
+
+By default the image has a white background. Pass a `java.awt.Color` to change it:
+
+```java
+// opaque light blue background
+HtmlImageGenerator opaque = new HtmlImageGenerator(new Color(120, 170, 255));
+
+// transparent background (alpha 0) - only the HTML content is drawn
+HtmlImageGenerator transparent = new HtmlImageGenerator(new Color(255, 255, 255, 0));
+transparent.loadHtml("<b>Hello World!</b>");
+transparent.saveAsImage("hello-world.png");
+```
+
+A translucent color (alpha below 255) needs a format that supports transparency, which is PNG.
+`saveAsImage` throws an `IllegalArgumentException` for JPEG or GIF files with a translucent color;
+use an opaque color for those formats.
+
 #### HtmlImageGenerator Methods
 
 * loadUrl(url) - Loads HTML from URL object or URL string.
 * loadHtml(html) - Loads HTML source.
-* saveAsImage(file) - Save loaded HTML as image.
+* saveAsImage(file) - Save loaded HTML as image. The format is chosen from the file extension.
 * saveAsHtmlWithMap(file, imageUrl) - Creates an HTML file containing client-side image-map <map> generated from HTML's links.
 * getLinks() - List all links in the HTML document and their corresponding href, target, title, position and dimension.
-* getBufferedImage() - Get AWT buffered image of the HTML.
+* getBufferedImage() - Get AWT buffered image (ARGB) of the HTML, drawn over the background color.
 * getLinksMapMarkup(mapName) - Get HTML snippet of the client-side image-map <map> generated from the links.
 * get/setOrientation(orientation) - Get/Set document orientation (left-to-right or right-to-left).
 * get/setSize(dimension) - Get/Set size of the generated image.
