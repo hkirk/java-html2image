@@ -2,6 +2,7 @@ package gui.ava.html.renderer;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.FileOutputStream;
 
 import gui.ava.html.BaseTest;
@@ -152,6 +153,59 @@ public class ImageRendererImplTest extends BaseTest {
 		final java.io.File jpg = getTestOutputFile("format-by-name.jpg");
 		renderer.saveImage(jpg);
 		assertJpeg(java.nio.file.Files.readAllBytes(jpg.toPath()));
+	}
+
+	static final String color_blocks = """
+			<html><body style="margin: 0">
+				<div style="background: #ffffff; height: 60px">white</div>
+				<div style="background: #2060d0; height: 60px">blue</div>
+				<div style="background: #20a040; height: 60px">green</div>
+				<div style="background: #f0c020; height: 60px">yellow</div>
+			</body></html>
+			""";
+
+	private static int[] averageColor(BufferedImage image, int x, int y, int width, int height) {
+		long red = 0, green = 0, blue = 0;
+		for (int py = y; py < y + height; py++) {
+			for (int px = x; px < x + width; px++) {
+				final int rgb = image.getRGB(px, py);
+				red += (rgb >> 16) & 0xff;
+				green += (rgb >> 8) & 0xff;
+				blue += rgb & 0xff;
+			}
+		}
+		final long pixels = (long) width * height;
+		return new int[] { (int) (red / pixels), (int) (green / pixels), (int) (blue / pixels) };
+	}
+
+	/**
+	 * Regression test for issue #27 (jpg pictures turned red): a JPEG written from an ARGB image comes out
+	 * with wrong colors (or fails), so JPEG must be written from an RGB image. The JPEG must look like the PNG,
+	 * apart from normal JPEG compression noise.
+	 */
+	@Test
+	public void jpegColorsMatchPng() {
+		parser.loadHtml(color_blocks);
+		renderer.setWidth(200);
+		final File png = getTestOutputFile("colors.png");
+		final File jpg = getTestOutputFile("colors.jpg");
+		renderer.saveImage(png);
+		renderer.saveImage(jpg);
+
+		final BufferedImage pngImage = assertImage(png, "png");
+		final BufferedImage jpgImage = assertImage(jpg, "jpeg");
+
+		final String[] blocks = { "white", "blue", "green", "yellow" };
+		for (int i = 0; i < blocks.length; i++) {
+			// sample the middle of each 60px block, away from the text at the left edge
+			final int[] expected = averageColor(pngImage, 100, i * 60 + 20, 60, 20);
+			final int[] actual = averageColor(jpgImage, 100, i * 60 + 20, 60, 20);
+			for (int channel = 0; channel < 3; channel++) {
+				Assertions.assertTrue(Math.abs(expected[channel] - actual[channel]) <= 12,
+						blocks[i] + " block: jpg color " + java.util.Arrays.toString(actual)
+								+ " differs from png color " + java.util.Arrays.toString(expected));
+			}
+		}
 	}
 
 }
