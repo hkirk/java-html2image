@@ -15,6 +15,16 @@ public class HtmlImageGeneratorBackgroundTest {
         return new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB);
     }
 
+    /** Like the real renderer output: the editor pane has already painted the background color. */
+    private static BufferedImage rendered(Color background) {
+        BufferedImage image = blank();
+        Graphics2D g = image.createGraphics();
+        g.setColor(background);
+        g.fillRect(0, 0, image.getWidth(), image.getHeight());
+        g.dispose();
+        return image;
+    }
+
     @Test(expected = NullPointerException.class)
     public void nullBackgroundIsRejected() {
         new HtmlImageGenerator(null);
@@ -37,14 +47,15 @@ public class HtmlImageGeneratorBackgroundTest {
 
     @Test
     public void translucentBackgroundOnPngKeepsAlpha() {
-        BufferedImage result = HtmlImageGenerator.composeForFormat(blank(), TRANSLUCENT, "png");
+        BufferedImage result = HtmlImageGenerator.composeForFormat(rendered(TRANSLUCENT), TRANSLUCENT, "png");
         Assert.assertEquals(BufferedImage.TYPE_INT_ARGB, result.getType());
-        Assert.assertEquals(128, result.getRGB(1, 1) >>> 24);
+        // background must not be applied a second time (that would give alpha 192)
+        Assert.assertEquals(TRANSLUCENT.getRGB(), result.getRGB(1, 1));
     }
 
     @Test
     public void opaqueBackgroundOnPngIsFullyOpaque() {
-        BufferedImage result = HtmlImageGenerator.composeForFormat(blank(), Color.WHITE, "png");
+        BufferedImage result = HtmlImageGenerator.composeForFormat(rendered(Color.WHITE), Color.WHITE, "png");
         Assert.assertEquals(255, result.getRGB(1, 1) >>> 24);
     }
 

@@ -177,16 +177,21 @@ public class HtmlImageGenerator {
     }
 
     /**
-     * Draws the image over the background color into an image type the format can encode:
-     * ARGB for formats with transparency, RGB otherwise (jpeg cannot write an alpha channel).
+     * Converts the rendered image into an image type the format can encode: ARGB for formats with
+     * transparency, RGB otherwise (jpeg cannot write an alpha channel).
+     * <p>
+     * The rendered image already contains the background color (painted by the editor pane), so it is
+     * not drawn again for ARGB output: that would composite a translucent color twice and raise its alpha.
+     * For RGB output the (opaque) color is drawn underneath so no transparent pixel can turn black.
      */
     static BufferedImage composeForFormat(BufferedImage image, Color backgroundColor, String formatName) {
         checkBackgroundSupported(backgroundColor, formatName);
-        final int type = supportsTransparency(formatName) ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
+        final boolean alpha = supportsTransparency(formatName);
+        final int type = alpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
         final BufferedImage result = new BufferedImage(image.getWidth(), image.getHeight(), type);
         final Graphics2D graphics = result.createGraphics();
         try {
-            graphics.drawImage(image, 0, 0, backgroundColor, null);
+            graphics.drawImage(image, 0, 0, alpha ? null : backgroundColor, null);
         } finally {
             graphics.dispose();
         }
